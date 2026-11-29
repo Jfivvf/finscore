@@ -21,12 +21,25 @@ def get_client(temperature = 0.1):
     if not key:
         raise RuntimeError("Не задан ключ GigaChat: введите его в боковой панели или в AUTH_KEY.")
     
+    cert_path = os.getenv("CERTIFI_PATH", None)
+    scope = _scope.get() or os.getenv("GIGACHAT_SCOPE", "GIGACHAT_API_PERS")
+    if cert_path:
+        return GigaChat(
+            credentials = key,
+            model=LLM_SOURCE,
+            scope=scope,
+            ca_cert_path=cert_path,
+            temperature=temperature,
+            max_tokens=1500,
+            max_retries=2
+        )
+    print("Не задан путь до сертификата МинЦифры")
     return GigaChat(
         credentials = key,
         model=LLM_SOURCE,
-        scope="GIGACHAT_API_PERS",
-        # ca_bundle_file=os.getenv("CERTIFI_PATH"),
+        scope=scope,
         verify_ssl_certs=False,
         temperature=temperature,
-        max_tokens=600
+        max_tokens=1500,
+        max_retries=2
     )
