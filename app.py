@@ -1,3 +1,4 @@
+import os
 import re
 import time
 import plotly.graph_objects as go
@@ -5,7 +6,7 @@ from plotly.subplots import make_subplots
 import streamlit as st
 from agents.debate_utils import DEFAULT_ROUNDS, MAX_ROUNDS, MIN_ROUNDS
 from agents.synthesizer import THRESHOLD, VERDICT_NEGATIVE, VERDICT_NEUTRAL, VERDICT_POSITIVE
-from src.client import LLM_SOURCE
+from src.client import LLM_SOURCE, set_credentials
 from src.graph import build_graph
 from src.state import initial_state
 import pandas as pd
@@ -13,7 +14,7 @@ from datetime import datetime, timedelta
 from moexalgo import Ticker
 
 # когда подключим реальный RAG по отчётам МСФО надо будет поправить этот текст
-DOCS_SOURCE = "Тестовая база агента данных."
+DOCS_SOURCE = "Локальные годовые консолидированные отчёты компаний."
 MARKET_SOURCE = "Московская биржа, дневные свечи за последний год."
 AVATAR = {"bull": "🐂", "bear": "🐻"}
 TITLE = {"bull": "Бык", "bear": "Медведь"}
@@ -113,7 +114,6 @@ def load_candles(ticker):
     df["RSI_14"] = 100 - (100 / (1 + gain / loss))
     df["SMA_50"] = df["close"].rolling(window=50).mean()
     df["SMA_200"] = df["close"].rolling(window=200).mean()
-    # сравнение datetime с datetime — теперь корректно
     cutoff = pd.Timestamp.now() - pd.Timedelta(days=365)
     df = df[df["begin"] >= cutoff].reset_index(drop=True)
     return df
@@ -168,7 +168,6 @@ def render_sources(result):
 
 
 def quant_items(tickers, quant):
-    print(quant)
     if not quant:
         return []
     if isinstance(quant.get("companies"), dict):
@@ -177,8 +176,8 @@ def quant_items(tickers, quant):
         return [(None, quant)]
     
     items = []
-    for t in tickers:
-        items.append((t, quant[t]))
+    for t in tickers or []:
+        items.append((t, quant.get(t) or {"error": "нет данных по тикеру"}))
     return items
 
 
@@ -245,13 +244,29 @@ def render_result(result):
         render_sources(result)
 
 
-st.set_page_config(page_title="FinScore", page_icon="📈", layout="wide")
+st.set_page_config(page_title="FinScore", page_icon="📈", layout="wide", initial_sidebar_state="expanded")
 st.title("Finscore")
+
+with st.sidebar:
+    st.header("Доступ к GigaChat")
+    api_key = st.text_input("Authorization key (SberStudio)", type="password",
+                            help="Ключ нужен только для запросов к GigaChat. Он нигде не сохраняется и пропадёт, когда вы закроете или обновите страницу, поэтому его придётся ввести заново.")
+    scope = st.selectbox("Scope", ["GIGACHAT_API_PERS", "GIGACHAT_API_B2B", "GIGACHAT_API_CORP"])
+    if api_key:
+        st.session_state["api_key"], st.session_state["scope"] = api_key, scope
+    st.caption("Ключ берётся в личном кабинете developers.sber.ru")
 
 question = st.text_input("Введите запрос", placeholder="Например: сравни Сбербанк и ВТБ...")
 rounds = st.slider("Раундов дебатов", MIN_ROUNDS, MAX_ROUNDS, DEFAULT_ROUNDS)
 
-if st.button("Запустить", type="primary", disabled=not question.strip()):
+# ключ из .env (AUTH_KEY) остаётся запасным вариантом для разработки
+has_key = bool(st.session_state.get("api_key") or os.getenv("AUTH_KEY"))
+if not has_key:
+    st.info("Введите ключ GigaChat в боковой панели, чтобы запустить анализ.")
+
+if st.button("Запустить", type="primary", disabled=not (question.strip() and has_key)):
+    if st.session_state.get("api_key"):
+        set_credentials(st.session_state["api_key"], st.session_state.get("scope"))
     st.session_state["result"] = run_graph(question.strip(), rounds)
     st.rerun()
 elif "result" in st.session_state:
