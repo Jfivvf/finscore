@@ -33,7 +33,7 @@ def _calculate_ticker_metrics(ticker: str) -> Dict[str, Any]:
         start_date = (datetime.now() - timedelta(days=365)).strftime("%Y-%m-%d")
         end_date = datetime.now().strftime("%Y-%m-%d")
 
-        candles = stock.candles(start=start_date, end=end_date)
+        candles = stock.candles(start=start_date, end=end_date, period="1D")
         df = candles if isinstance(candles, pd.DataFrame) else pd.DataFrame(candles)
 
         if df.empty:
