@@ -272,3 +272,66 @@ def test_source_is_not_guessed_when_numbers_are_ambiguous():
     verify_arguments(arguments, ["Дивиденды 10%", "Долг вырос вдвое", "Маржа 10%"])
     assert arguments[0].source == 2
     assert arguments[0].note == "числа не совпадают с цитатой"
+
+
+TWO = {
+    "SBER": {"ticker": "SBER", "current_price": 300.5, "technical_indicators": {"RSI_14": 45.2}},
+    "VTBR": {"ticker": "VTBR", "current_price": 80.1, "technical_indicators": {"RSI_14": 72.3}},
+}
+
+
+def ticker_arg(side, strength, source, text, ticker):
+    return {**arg(side, strength, "strong", source, text), "ticker": ticker}
+
+
+def test_quant_for_several_tickers_is_split():
+    sources = get_sources({"data": CITATIONS, "quant_data": TWO})
+    assert sources[2].startswith("Данные биржи SBER:") and "300.5" in sources[2]
+    assert sources[3].startswith("Данные биржи VTBR:") and "300.5" not in sources[3]
+
+
+def test_comparison_gives_score_per_ticker():
+    answer = judgement(
+        ticker_arg("bull", 4, 3, "RSI 45,2 — запас для роста", "SBER"),
+        ticker_arg("bull", 4, 1, "Дивиденды 10%", "SBER"),
+        ticker_arg("bear", 4, 4, "RSI 72,3 — перекуплена", "VTBR"),
+        ticker_arg("bear", 3, 2, "Долг вырос вдвое", "VTBR"),
+    )
+    model = FakeModel(answer)
+    final = synthesizer_node(make_state(quant_data=TWO, tickers=["SBER", "VTBR"]), model=model)["final"]
+    assert "Сравниваются компании: SBER, VTBR" in model.calls[0][1].content
+    assert "Балл SBER: +1.00" in final
+    assert "Балл VTBR: -1.00" in final
+    assert "лучше выглядит SBER" in final
+    assert "\nБалл:" not in final
+
+
+def test_comparison_without_clear_leader():
+    answer = judgement(
+        ticker_arg("bull", 4, 1, "Дивиденды 10%", "SBER"),
+        ticker_arg("bull", 4, 3, "RSI 45,2", "SBER"),
+        ticker_arg("bull", 4, 4, "RSI 72,3", "VTBR"),
+        ticker_arg("bull", 4, 2, "Долг вырос вдвое", "VTBR"),
+    )
+    final = run_final(answer, quant_data=TWO, tickers=["SBER", "VTBR"])
+    assert "Явного лидера нет" in final
+
+
+def test_common_argument_does_not_change_company_score():
+    answer = judgement(
+        ticker_arg("bull", 4, 1, "Дивиденды 10%", "SBER"),
+        ticker_arg("bull", 4, 3, "RSI 45,2", "SBER"),
+        ticker_arg("bear", 5, 2, "Долг вырос вдвое", None),
+    )
+    final = run_final(answer, quant_data=TWO, tickers=["sber", "VTBR"])
+    assert "Балл SBER: +1.00" in final
+    assert "Общие аргументы" in final
+    assert "лучше выглядит SBER" in final
+    assert "Мало подтверждённых аргументов по VTBR" in final
+
+
+def test_single_ticker_keeps_old_format():
+    answer = judgement(arg("bull", 4, "strong", 1, "Дивиденды 10%"), arg("bear", 2, "strong", 2, "Долг вырос вдвое"))
+    final = run_final(answer, tickers=["LKOH"])
+    assert final.startswith("Вердикт: ")
+    assert "\nБалл: " in final

@@ -14,6 +14,7 @@ DIR = Path(__file__).parent
 JUDGE_TEMPERATURE = 0.01
 JUDGE_MAX_TOKENS = 1200
 THRESHOLD = 0.2
+COMPARE_MARGIN = 0.1
 EVIDENCE_WEIGHT = {"strong": 1.0, "weak": 0.5, "none": 0.0}
 
 VERDICT_POSITIVE = "Привлекательный"
@@ -30,6 +31,7 @@ class Argument(BaseModel):
     strength: int = Field(ge=0, le=5)
     evidence: Literal["strong", "weak", "none"]
     source: Optional[int] = None
+    ticker: Optional[str] = None
     note: str = ""
 
 
@@ -75,9 +77,6 @@ def get_citations(state):
     return citations
 
 
-def _format_single_quant(data, label=None):
-    """Форматирует метрики одной компании; пропускает записи с ошибкой."""
-    if not isinstance(data, dict) or "error" in data:
         return None
     facts = []
 
@@ -91,46 +90,10 @@ def _format_single_quant(data, label=None):
         elif value is not None and value != "":
             facts.append(f"{key}: {value}" if key else str(value))
 
-    walk(data)
-    if not facts:
         return None
-    prefix = f"Данные биржи ({label}): " if label else "Данные биржи: "
-    return prefix + "; ".join(facts)
-
-
-def format_quant_list(quant):
-    """Отдельная цитата на каждую валидную компанию (поддерживает 1 и несколько тикеров)."""
-    if not isinstance(quant, dict) or not quant or "error" in quant:
-        return []
-
-    if isinstance(quant.get("companies"), dict):
-        entries = quant["companies"].items()
-    elif "ticker" in quant:
-        single = _format_single_quant(quant)
-        return [single] if single else []
-    elif all(isinstance(v, dict) for v in quant.values()):
-        entries = quant.items()
-    else:
-        single = _format_single_quant(quant)
-        return [single] if single else []
-
-    lines = []
-    for ticker, data in entries:
-        line = _format_single_quant(data, label=ticker)
-        if line:
-            lines.append(line)
-    return lines
-
-
-def format_quant(quant):
-    """Биржевые данные одной строкой (совместимо со старыми вызовами и тестами)."""
-    lines = format_quant_list(quant)
-    return "\n".join(lines) if lines else None
 
 
 def get_sources(state):
-    """Цитаты из базы и отдельные строки данных биржи по каждой компании."""
-    return get_citations(state) + format_quant_list(state.get("quant_data"))
 
 
 def format_citations(citations):
@@ -227,9 +190,38 @@ def neutral(summary, attempts=0, failed=False):
     }
 
 
-def make_verdict(arguments, missing, citations, attempts, dropped):
     """Вердикт, уверенность и итог по баллу."""
     verify_arguments(arguments, citations)
+    result = rate(arguments)
+    result.update({
+        "arguments": [a.model_dump() for a in arguments],
+        "missing": missing,
+        "attempts": attempts,
+        "failed": False,
+        "dropped": dropped,
+    })
+    if tickers and len(tickers) > 1:
+        result.update(compare(arguments, tickers))
+    return result
+
+
+def compare(arguments, tickers):
+    """Отдельный балл по каждому тикеру и лидер сравнения."""
+    companies = {t: rate([a for a in arguments if (a.ticker or "").upper() == t]) for t in tickers}
+    rated = sorted((c["score"], t) for t, c in companies.items())
+    if rated[-1][0] - rated[-2][0] < COMPARE_MARGIN:
+        leader, summary = None, "Явного лидера нет: баллы компаний почти равны."
+    else:
+        leader = rated[-1][1]
+        summary = f"По балансу аргументов лучше выглядит {leader}."
+    weak = [t for t, c in companies.items() if c["supported"] < 2]
+    if weak:
+        summary += f" Мало подтверждённых аргументов по {', '.join(weak)}, вывод менее надёжный."
+    return {"companies": companies, "leader": leader, "summary": summary}
+
+
+def rate(arguments):
+    """Вердикт по набору уже проверенных аргументов."""
     score = compute_score(arguments)
     supported = [a for a in arguments if a.strength > 0 and a.evidence != "none"]
     strong = [a for a in supported if a.evidence == "strong"]
@@ -264,24 +256,10 @@ def make_verdict(arguments, missing, citations, attempts, dropped):
         "confidence": confidence,
         "arguments": [a.model_dump() for a in arguments],
         "summary": summary,
-        "missing": missing,
-        "attempts": attempts,
-        "failed": False,
-        "dropped": dropped,
     }
 
 
-def format_final(verdict, citations):
-    """Текст ответа для пользователя."""
-    lines = [
-        f"Вердикт: {verdict['verdict']}",
-        f"Балл: {verdict['score']:+.2f} (от -1 до +1), уверенность: {verdict['confidence']}",
-        f"Итог: {verdict['summary']}",
-    ]
-    if verdict["missing"]:
-        lines.append(f"Не хватает данных: {verdict['missing']}")
     for side, title in (("bull", "Аргументы за"), ("bear", "Аргументы против")):
-        args = [a for a in verdict["arguments"] if a["side"] == side]
         if not args:
             continue
         lines += ["", f"{title}:"]
@@ -289,6 +267,37 @@ def format_final(verdict, citations):
             ref = f" [{a['source']}]" if a["source"] else ""
             note = f"; не засчитан: {a['note']}" if a["note"] else ""
             lines.append(f"- {a['text']}{ref} (сила {a['strength']}/5, доказательность: {a['evidence']}{note})")
+    return lines
+
+
+def format_comparison(verdict):
+    # строки "Балл TICKER:" не совпадают с "Балл:", поэтому app.py не рисует один общий спидометр
+    lines = [f"Сравнение: {', '.join(verdict['companies'])}", f"Итог: {verdict['summary']}"]
+    if verdict["missing"]:
+        lines.append(f"Не хватает данных: {verdict['missing']}")
+    for ticker, c in verdict["companies"].items():
+        lines += ["", f"{ticker} — {c['verdict']}",
+                  f"Балл {ticker}: {c['score']:+.2f} (от -1 до +1), уверенность: {c['confidence']}"]
+        lines += format_arguments([a for a in verdict["arguments"] if (a["ticker"] or "").upper() == ticker])
+    common = [a for a in verdict["arguments"] if (a["ticker"] or "").upper() not in verdict["companies"]]
+    if common:
+        lines += ["", "Общие аргументы (в баллы компаний не входят):"] + format_arguments(common)[1:]
+    return lines
+
+
+def format_final(verdict, citations):
+    """Текст ответа для пользователя."""
+    if verdict.get("companies"):
+        lines = format_comparison(verdict)
+    else:
+        lines = [
+            f"Вердикт: {verdict['verdict']}",
+            f"Балл: {verdict['score']:+.2f} (от -1 до +1), уверенность: {verdict['confidence']}",
+            f"Итог: {verdict['summary']}",
+        ]
+        if verdict["missing"]:
+            lines.append(f"Не хватает данных: {verdict['missing']}")
+        lines += format_arguments(verdict["arguments"])
     if citations:
         lines += ["", "Источники:"]
         lines += [f"[{i}] {c}" for i, c in enumerate(citations, 1)]
@@ -296,27 +305,19 @@ def format_final(verdict, citations):
     return "\n".join(lines)
 
 
-def judge(model, bull, bear, citations):
-    """Режим choice: оценка аргументов и вердикт."""
     if not citations:
         return neutral("В базе не нашлось цитат, оценить актив не на чем.")
     if not bull and not bear:
         return neutral("Бык и медведь не передали аргументов, сравнивать нечего.")
 
-    messages = [
-        SystemMessage(content=load_prompt("synthesizer_choice_prompt.txt")),
-        HumanMessage(content=(
             f"{format_citations(citations)}\n"
             f"Аргументы быка:\n{bull or '(нет аргументов)'}\n\n"
             f"Аргументы медведя:\n{bear or '(нет аргументов)'}"
-        )),
-    ]
     for attempt in (1, 2):
         response = model.invoke(messages)
         parsed = parse_answer(response.content)
         if parsed:
             arguments, missing, dropped = parsed
-            return make_verdict(arguments, missing, citations, attempt, dropped)
         messages = messages + [response, HumanMessage(content="Ответ не разобран. Верни только JSON в заданном формате.")]
     return neutral("Не удалось взвесить аргументы: ответ модели не разобран.", attempts=2, failed=True)
 
@@ -358,7 +359,6 @@ def synthesizer_node(state: State, model=None) -> dict:
     if state["task_type"] == "information":
         result = answer_information(recorder, state.get("task", ""), citations)
     else:
-        verdict = judge(recorder, state.get("bull_argument", ""), state.get("bear_argument", ""), citations)
         result = format_final(verdict, citations)
 
     print(result, "\n\n")

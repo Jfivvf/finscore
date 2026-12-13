@@ -107,3 +107,13 @@ def test_rejected_arguments_and_service_lines_are_not_claims():
 
 def test_numbering_is_not_paraphrase():
     assert citation_fidelity(['1. "Альфа-банк - 12 % годовых;"'], "Альфа-банк - 12 % годовых, частная компания") == 1
+
+
+def test_citation_fidelity_ignores_source_suffix_of_rag_chunks():
+    """Куски RAG приходят как dict; get_citations дописывает «(файл)», на дословность это влиять не должно."""
+    from agents.synthesizer import get_citations
+    database = "Сбер - 10% годовых по депозиту, самый надёжный;"
+    state = {"data": [{"text": "Сбер - 10% годовых по депозиту, самый надёжный;", "source": "report.txt", "page": None}]}
+    raw = [c["text"] for c in state["data"]]
+    assert citation_fidelity(get_citations(state), database) == 0   # с припиской: ложный 0
+    assert citation_fidelity(raw, database) == 1                    # так считает run_question

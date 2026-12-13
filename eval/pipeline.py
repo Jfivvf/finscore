@@ -6,16 +6,13 @@ from pathlib import Path
 from langchain_core.messages import HumanMessage
 
 from agents.debate_utils import DEFAULT_ROUNDS
+from src.tool_log import success_rate
 from agents.synthesizer import MARKUP_RE, get_citations, get_sources
 from eval.faithfulness import evaluate_faithfulness
 
-DATA_PROMPT = Path(__file__).parent.parent / "agents" / "data_agent_prompt.txt"
 
 
 def load_database():
-    """Тестовая база из промпта агента БД."""
-    text = DATA_PROMPT.read_text(encoding="UTF-8")
-    return text.split("База данных:", 1)[-1].split("Пример:", 1)[0]
 
 
 def normalize(text):
@@ -46,7 +43,6 @@ def initial_state(question):
         "messages": [HumanMessage(content=question)],
         "task": "",
         "task_type": "irrelevant",
-        "tickers": [],
         "quant_data": {},
         "data": [],
         "bull_argument": "",
@@ -64,7 +60,6 @@ def run_question(graph, case, judge_model, database):
     result = graph.invoke(initial_state(case["question"]))
     seconds = time.perf_counter() - start
 
-    citations = get_citations(result)
     faithfulness = None
     if result["final"]:
         faithfulness = evaluate_faithfulness(result["final"], get_sources(result), judge_model)["score"]
@@ -103,6 +98,7 @@ def to_markdown(rows, model_name):
         f"| Точность маршрута (тип запроса) | {percent(mean([r['route_ok'] for r in rows]))} |",
         f"| Цитаты дословно из базы | {percent(mean([r['fidelity'] for r in rows]))} |",
         f"| Faithfulness итогового ответа | {percent(mean([r['faithfulness'] for r in rows]))} |",
+        f"| Tool Call Execution Rate (вызовов: {success_rate()[1]}) | {percent(success_rate()[0])} |",
         f"| Токенов на запрос | {statistics.mean(r['tokens'] for r in rows):.0f} |",
         f"| Время на запрос, с | {statistics.mean(r['seconds'] for r in rows):.1f} |",
         "",

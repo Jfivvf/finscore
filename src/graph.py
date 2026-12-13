@@ -36,7 +36,6 @@ def build_graph(checkpointer=None):
     workflow.add_edge("data_agent", "quant_agent")
     workflow.add_conditional_edges("quant_agent", road_after_data_agents, {"synthesizer": "synthesizer", "bull": "bull"})
     workflow.add_edge("bull", "bear")
-    # бык, потом медведь, и так max_rounds раз, потом судья
     workflow.add_conditional_edges("bear", road_after_bear, {"bull": "bull", "synthesizer": "synthesizer"})
     workflow.add_edge("synthesizer", END)
 

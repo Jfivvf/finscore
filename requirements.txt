@@ -8,6 +8,7 @@ pytest==9.2.0
 python-dotenv==1.2.4
 moexalgo
 pandas
+pypdf
 numpy
 urllib3
 streamlit

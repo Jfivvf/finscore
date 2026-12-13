@@ -8,8 +8,6 @@ from agents.debate_utils import DEFAULT_ROUNDS, MAX_ROUNDS, MIN_ROUNDS
 from agents.synthesizer import THRESHOLD, VERDICT_NEGATIVE, VERDICT_NEUTRAL, VERDICT_POSITIVE
 from src.graph import build_graph
 import pandas as pd
-from datetime import datetime, timedelta
-from moexalgo import Ticker
 
 # когда подключим реальный RAG по отчётам МСФО надо будет поправить этот текст
 DOCS_SOURCE = "Тестовая база агента данных."
@@ -24,7 +22,6 @@ def initial_state(question, rounds):
         "messages": [HumanMessage(content=question)],
         "task": "",
         "task_type": "irrelevant",
-        "tickers": [],
         "quant_data": {},
         "data": [],
         "bull_argument": "",
@@ -42,13 +39,6 @@ def describe(node, payload):
     if node == "data_agent":
         return f"Агент данных: найдено цитат — {len(payload.get('data', []))}"
     if node == "quant_agent":
-        quant = payload.get("quant_data") or {}
-        err = quant.get("error")
-        if err:
-            return f"Quant: ошибка — {err}"
-        tickers = payload.get("tickers") or ([payload["ticker"]] if payload.get("ticker") else [])
-        label = ", ".join(tickers) if tickers else "не определены"
-        return f"Quant: данные биржи получены ({label})"
     if node in ("bull", "bear"):
         entry = payload["debate_history"][-1]
         return f"{TITLE[node]}: раунд {entry['round']}"
@@ -64,8 +54,6 @@ def show_turn(entry):
 
 
 def run_graph(question, rounds):
-    result = {"trace": [], "history": [], "final": "", "error": "", "notice": "", "quant": {}, "tickers": [],
-              "citations": []}
     started = time.time()
     with st.status("Агенты работают...", expanded=True) as status:
         try:
@@ -81,8 +69,6 @@ def run_graph(question, rounds):
                         result["citations"] = payload.get("data") or []
                     if node == "quant_agent":
                         result["quant"] = payload.get("quant_data") or {}
-                        result["tickers"] = payload.get("tickers") or (
-                            [payload["ticker"]] if payload.get("ticker") else [])
                     if node in ("bull", "bear"):
                         entry = payload["debate_history"][-1]
                         result["history"].append(entry)
@@ -139,27 +125,6 @@ def score_gauge(score):
 
 @st.cache_data(ttl=3600, show_spinner=False)
 def load_candles(ticker):
-    start = (datetime.now() - timedelta(days=365 + 300)).strftime("%Y-%m-%d")
-    end = datetime.now().strftime("%Y-%m-%d")
-    candles = Ticker(ticker.upper()).candles(start=start, end=end, period="1D")
-    df = candles if isinstance(candles, pd.DataFrame) else pd.DataFrame(candles)
-    if df.empty:
-        return df
-    df = df[["begin", "open", "high", "low", "close", "volume"]].copy()
-    # ВАЖНО: приводим begin к datetime
-    df["begin"] = pd.to_datetime(df["begin"], errors="coerce")
-    df = df.dropna(subset=["begin"])
-    df = df.sort_values("begin").reset_index(drop=True)
-    delta = df["close"].diff()
-    gain = delta.where(delta > 0, 0).rolling(window=14).mean()
-    loss = (-delta.where(delta < 0, 0)).rolling(window=14).mean()
-    df["RSI_14"] = 100 - (100 / (1 + gain / loss))
-    df["SMA_50"] = df["close"].rolling(window=50).mean()
-    df["SMA_200"] = df["close"].rolling(window=200).mean()
-    # сравнение datetime с datetime — теперь корректно
-    cutoff = pd.Timestamp.now() - pd.Timedelta(days=365)
-    df = df[df["begin"] >= cutoff].reset_index(drop=True)
-    return df
 
 
 def price_figure(df, ticker):
@@ -212,7 +177,6 @@ def render_sources(result):
 
 
 def quant_items(quant):
-    if not quant or not isinstance(quant, dict):
         return []
     if isinstance(quant.get("companies"), dict):
         return list(quant["companies"].items())
@@ -291,10 +255,18 @@ def render_result(result):
 st.set_page_config(page_title="FinScore", page_icon="📈", layout="wide")
 st.title("Finscore")
 
+with st.sidebar:
+    st.header("Доступ к GigaChat")
+    api_key = st.text_input("Authorization key (SberStudio)", type="password",
+                            help="Хранится только в памяти вашей сессии, на диск не пишется.")
+    scope = st.selectbox("Scope", ["GIGACHAT_API_PERS", "GIGACHAT_API_B2B", "GIGACHAT_API_CORP"])
+    if api_key:
+        st.session_state["api_key"], st.session_state["scope"] = api_key, scope
+    st.caption("Ключ берётся в личном кабинете developers.sber.ru")
+
 question = st.text_input("Введите запрос", placeholder="Например: сравни Сбербанк и ВТБ...")
 rounds = st.slider("Раундов дебатов", MIN_ROUNDS, MAX_ROUNDS, DEFAULT_ROUNDS)
 
-if st.button("Запустить", type="primary", disabled=not question.strip()):
     st.session_state["result"] = run_graph(question.strip(), rounds)
     st.rerun()
 elif "result" in st.session_state:
