@@ -8,6 +8,8 @@ from agents.debate_utils import DEFAULT_ROUNDS, MAX_ROUNDS, MIN_ROUNDS
 from agents.synthesizer import THRESHOLD, VERDICT_NEGATIVE, VERDICT_NEUTRAL, VERDICT_POSITIVE
 from src.graph import build_graph
 import pandas as pd
+from src.client import set_credentials
+from src.market import add_indicators, last_year, load_daily_candles
 
 # когда подключим реальный RAG по отчётам МСФО надо будет поправить этот текст
 DOCS_SOURCE = "Тестовая база агента данных."
@@ -22,6 +24,7 @@ def initial_state(question, rounds):
         "messages": [HumanMessage(content=question)],
         "task": "",
         "task_type": "irrelevant",
+        "ticker": "",
         "quant_data": {},
         "data": [],
         "bull_argument": "",
@@ -39,6 +42,8 @@ def describe(node, payload):
     if node == "data_agent":
         return f"Агент данных: найдено цитат — {len(payload.get('data', []))}"
     if node == "quant_agent":
+        err = (payload.get("quant_data") or {}).get("error")
+        return f"Quant: ошибка — {err}" if err else f"Quant: данные биржи по тикеру {payload.get('ticker')} получены"
     if node in ("bull", "bear"):
         entry = payload["debate_history"][-1]
         return f"{TITLE[node]}: раунд {entry['round']}"
@@ -54,6 +59,7 @@ def show_turn(entry):
 
 
 def run_graph(question, rounds):
+    result = {"trace": [], "history": [], "final": "", "error": "", "notice": "", "quant": {}, "ticker": "", "citations": []}
     started = time.time()
     with st.status("Агенты работают...", expanded=True) as status:
         try:
@@ -69,6 +75,7 @@ def run_graph(question, rounds):
                         result["citations"] = payload.get("data") or []
                     if node == "quant_agent":
                         result["quant"] = payload.get("quant_data") or {}
+                        result["ticker"] = payload.get("ticker", "")
                     if node in ("bull", "bear"):
                         entry = payload["debate_history"][-1]
                         result["history"].append(entry)
@@ -103,28 +110,11 @@ def score_gauge(score):
     return fig
 
 
-#@st.cache_data(ttl=3600, show_spinner=False)
-#def load_candles(ticker):
-#    start = (datetime.now() - timedelta(days=365+300)).strftime("%Y-%m-%d")
-#    end = datetime.now().strftime("%Y-%m-%d")
-#    candles = Ticker(ticker.upper()).candles(start=start, end=end, period="1D")
-#    df = candles if isinstance(candles, pd.DataFrame) else pd.DataFrame(candles)
-#    if df.empty:
-#        return df
-#    df = df[["begin", "open", "high", "low", "close", "volume"]].copy()
-#    df = df.sort_values("begin").reset_index(drop=True)
-#    delta = df["close"].diff()
-#    gain = delta.where(delta > 0, 0).rolling(window=14).mean()
-#    loss = (-delta.where(delta < 0, 0)).rolling(window=14).mean()
-#    df["RSI_14"] = 100 - (100 / (1 + gain / loss))
-#    df["SMA_50"] = df["close"].rolling(window=50).mean()
-#    df["SMA_200"] = df["close"].rolling(window=200).mean()
-#    df = df[df["begin"] >= datetime.now() - timedelta(days=365)].reset_index(drop=True)
-#    return df
-
-
 @st.cache_data(ttl=3600, show_spinner=False)
 def load_candles(ticker):
+    """Те же дневные свечи и те же формулы, что у quant_agent (src/market.py)."""
+    df = load_daily_candles(ticker.upper())
+    return last_year(add_indicators(df)) if not df.empty else df
 
 
 def price_figure(df, ticker):
@@ -177,15 +167,12 @@ def render_sources(result):
 
 
 def quant_items(quant):
+    if not quant:
         return []
     if isinstance(quant.get("companies"), dict):
         return list(quant["companies"].items())
     if quant.get("error"):
         return [(None, quant)]
-    if "ticker" in quant:
-        return [(quant.get("ticker"), quant)]
-    if all(isinstance(v, dict) for v in quant.values()):
-        return list(quant.items())
     return [(quant.get("ticker"), quant)]
 
 
@@ -267,6 +254,11 @@ with st.sidebar:
 question = st.text_input("Введите запрос", placeholder="Например: сравни Сбербанк и ВТБ...")
 rounds = st.slider("Раундов дебатов", MIN_ROUNDS, MAX_ROUNDS, DEFAULT_ROUNDS)
 
+if not st.session_state.get("api_key"):
+    st.info("Введите ключ GigaChat в боковой панели, чтобы запустить анализ.")
+
+if st.button("Запустить", type="primary", disabled=not (question.strip() and st.session_state.get("api_key"))):
+    set_credentials(st.session_state["api_key"], st.session_state.get("scope"))
     st.session_state["result"] = run_graph(question.strip(), rounds)
     st.rerun()
 elif "result" in st.session_state:

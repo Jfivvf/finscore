@@ -7,7 +7,9 @@ if __name__ == "__main__":
     task = input()
     state = {
         "messages": [HumanMessage(content=task)],
+        "task": "Sayso",
         "task_type": "irrelevant",
+        "ticker": "",
         "quant_data": dict(),
         "data": [],
         "bull_argument": "",

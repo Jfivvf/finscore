@@ -10,9 +10,12 @@ from src.tool_log import success_rate
 from agents.synthesizer import MARKUP_RE, get_citations, get_sources
 from eval.faithfulness import evaluate_faithfulness
 
+REPORTS = Path(__file__).parent.parent / "data" / "reports"
 
 
 def load_database():
+    """Весь текст из data/reports (txt/md)."""
+    return "\n".join(p.read_text(encoding="UTF-8") for p in sorted(REPORTS.glob("*")) if p.suffix in (".txt", ".md"))
 
 
 def normalize(text):
@@ -43,6 +46,7 @@ def initial_state(question):
         "messages": [HumanMessage(content=question)],
         "task": "",
         "task_type": "irrelevant",
+        "ticker": "",
         "quant_data": {},
         "data": [],
         "bull_argument": "",
@@ -60,6 +64,9 @@ def run_question(graph, case, judge_model, database):
     result = graph.invoke(initial_state(case["question"]))
     seconds = time.perf_counter() - start
 
+    # дословность считаем по тексту куска, без приписки источника «(файл, стр.)», которую добавляет get_citations
+    raw_citations = [c["text"] if isinstance(c, dict) else str(c) for c in result.get("data") or []]
+    citations = raw_citations
     faithfulness = None
     if result["final"]:
         faithfulness = evaluate_faithfulness(result["final"], get_sources(result), judge_model)["score"]

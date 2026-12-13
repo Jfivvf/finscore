@@ -1,16 +1,14 @@
+from src.rag import retrieve
 from src.state import State
-from src.client import get_client
-from pydantic import BaseModel, Field
-from typing import List
-
-DIR = Path(__file__).parent
-with open(DIR / "data_agent_prompt.txt", "r", encoding="UTF-8") as f:
-    prompt = f.read()
-
-
-class DataAgentQuery(BaseModel):
-    """Список цитат по запросу"""
-    citations: List[str] = Field(description="Список цитат по запросу")
 
 
 def data_agent_node(state: State) -> dict:
+    """Ищет в отчётах (data/reports) куски по запросу и отдаёт их дословно с источником.
+    LLM здесь не нужна: цитаты не могут быть выдуманы, токены не тратятся."""
+    query = f"{state.get('task', '')} {state['messages'][0].content if state.get('messages') else ''}"
+    hits = retrieve(query)
+    data = [{"text": c.text, "source": c.source, "page": c.page} for _, c in hits]
+    print("data_agent:", [(round(s, 2), c.source) for s, c in hits])
+    if any(c.source.startswith("_demo") for _, c in hits):
+        print("data_agent: ВНИМАНИЕ, в выдаче демо-данные (_demo*), положите реальные отчёты в data/reports/")
+    return {"data": data}
