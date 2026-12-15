@@ -12,6 +12,8 @@ from src.state import initial_state
 import pandas as pd
 from datetime import datetime, timedelta
 from moexalgo import Ticker
+import uuid
+from src.load_state import save_best
 
 # когда подключим реальный RAG по отчётам МСФО надо будет поправить этот текст
 DOCS_SOURCE = "Локальные годовые консолидированные отчёты компаний."
@@ -44,7 +46,8 @@ def show_turn(entry):
 
 
 def run_graph(question, rounds):
-    result = {"trace": [], "history": [], "final": "", "error": "", "notice": "", "quant": {}, "tickers": [], "citations": []}
+    result = {"id": str(uuid.uuid4()), "trace": [], "task": "", "task_type": "", "history": [], "final": "", "error": "",
+              "notice": "", "quant": {}, "tickers": [], "citations": []}
     started = time.time()
     with st.status("Агенты работают...", expanded=True) as status:
         try:
@@ -54,6 +57,9 @@ def run_graph(question, rounds):
                     line = f"{time.time() - started:5.1f} c | {describe(node, payload)}"
                     result["trace"].append(line)
                     st.write(line)
+                    if node == "orchestrator":
+                        result["task"] = payload.get("task") or ""
+                        result["task_type"] = payload.get("task_type") or ""
                     if node == "orchestrator" and payload.get("task_type") == "irrelevant":
                         result["notice"] = "Вопрос не относится к финансам и экономике, попробуйте переформулировать."
                     if node == "data_agent":
@@ -240,6 +246,27 @@ def render_result(result):
             )
         st.text(result["final"])
         st.download_button("Скачать отчёт", result["final"], file_name="report.txt", mime="text/plain")
+        
+        # Кнопка обратной связи
+        rid = result.get("id")
+        key_liked = f"fb_liked_{rid}"
+        if key_liked not in st.session_state:
+            st.divider()
+            col1, col2, _ = st.columns([1, 1, 8])
+            if col1.button("👍 Полезно", key=f"up_{rid}"):
+                save_best(result)
+                st.session_state[key_liked] = "saved"
+                st.rerun()
+            if col2.button("👎 Мимо", key=f"down_{rid}"):
+                st.session_state[key_liked] = "skipped"
+                st.rerun()
+        else:
+            status = st.session_state[key_liked]
+            if status == "saved":
+                st.success("Сохранено")
+            else:
+                st.caption("Пропущено")
+        
     if SHOW_SOURCES and result["trace"]:
         render_sources(result)
 
