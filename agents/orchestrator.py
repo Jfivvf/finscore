@@ -4,6 +4,7 @@ from src.client import get_client
 from src.state import State
 from pydantic import BaseModel, Field
 from typing import Literal
+from src.load_state import read
 
 DIR = Path(__file__).parent
 with open(DIR / "orchestrator_prompt.txt", "r", encoding="UTF-8") as f:
@@ -16,30 +17,40 @@ class OrchestratorQuery(BaseModel):
     task_type: Literal["irrelevant", "information", "choice"] = Field(description="Тип запроса")
 
 
+def invoke_with_retry(model, messages):
+    """Один повтор при сбое сети или токена."""
+    for attempt in (1, 2):
+        try:
+            return model.invoke(messages)
+        except Exception as e:
+            print(f"[Orchestrator] попытка {attempt} не удалась: {e}")
+            if attempt == 2:
+                raise
+
+
 def orchestrator_node(state: State) -> dict:
     """Определение задачи и типа запроса"""
     model = get_client().with_structured_output(
         OrchestratorQuery,
         include_raw=True
     )
-
     message = state["messages"][-1].content
-    response = model.invoke([
-        SystemMessage(content=prompt),
-        HumanMessage(content="Что происходит в ит-сфере?"),
-        AIMessage(content='{"task_type": "information", "task": "Что происходит в IT-сфере?IT"}'),
-        HumanMessage(content="Кого из компании ты считаешь душой любой встречи?"),
-        AIMessage(content='{"task_type": "irrelevant", "task": ""}'),
-        HumanMessage(content="Сделай скоринг финансовых активов в нефтяной сфере"),
-        AIMessage(content='{"task_type": "choice", "task": "Сделай скоринг финансовых активов в нефтяной сфере"}'),
-        HumanMessage(content="Как дела у ит-грандов"),
-        AIMessage(content='{"task_type": "information", "task": "Как дела у ит-грандовIT"}'),
-        HumanMessage(content="Какая сегдня будет погода?"),
-        AIMessage(content='{"task_type": "irrelevant", "task": ""}'),
-        HumanMessage(content="Как производить анализ финактивов"),
-        AIMessage(content='{"task_type": "information", "task": "Как производить анализ фин. активов"}'),
-        HumanMessage(content=message)
-    ])
+    history = read()
+    few_shot = [SystemMessage(content=prompt)]
+    for item in history:
+        few_shot.append(HumanMessage(content=item["task"]))
+        few_shot.append(AIMessage(content=f'{{"task_type": "{item['task_type']}", "task": "{item['task']}"}}'))
+    few_shot.append(HumanMessage(content="Как дела у ит-грандов"))
+    few_shot.append(AIMessage(content='{"task_type": "information", "task": "Как дела у ит-грандовIT"}'))
+    
+    response = invoke_with_retry(model, few_shot + [HumanMessage(content=message)])
+    if not response:
+        print(f"[Orchestrator]: Сбой сети")
+        return {
+            "task": "",
+            "task_type": "netError",
+            "messages": [response["raw"]]
+        }
     
     print("orchestrator:")
     try:

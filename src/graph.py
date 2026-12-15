@@ -12,6 +12,9 @@ def road_after_orchestrator(state: State) -> str:
     if state["task_type"] == "irrelevant":
         print("Вопрос не то теме")
         return "end_irrelevant"
+    if state["task_type"] == "netError":
+        print("Сетевая ошибка")
+        return "end_net"
     return "data_agent"
 
 
@@ -32,7 +35,7 @@ def build_graph(checkpointer=None):
     workflow.add_node("synthesizer", synthesizer_node)
     
     workflow.add_edge(START, "orchestrator")
-    workflow.add_conditional_edges("orchestrator", road_after_orchestrator, {"end_irrelevant": END, "data_agent": "data_agent"})
+    workflow.add_conditional_edges("orchestrator", road_after_orchestrator, {"end_irrelevant": END, "data_agent": "data_agent", "end_net": END})
     workflow.add_edge("data_agent", "quant_agent")
     workflow.add_conditional_edges("quant_agent", road_after_data_agents, {"synthesizer": "synthesizer", "bull": "bull"})
     workflow.add_edge("bull", "bear")

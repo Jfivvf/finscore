@@ -62,6 +62,8 @@ def run_graph(question, rounds):
                         result["task_type"] = payload.get("task_type") or ""
                     if node == "orchestrator" and payload.get("task_type") == "irrelevant":
                         result["notice"] = "Вопрос не относится к финансам и экономике, попробуйте переформулировать."
+                    if node == "orchestrator" and payload.get("task_type") == "netError":
+                        result["error"] = result["notice"] = "Ошибка сети"
                     if node == "data_agent":
                         result["citations"] = payload.get("data") or []
                     if node == "quant_agent":
