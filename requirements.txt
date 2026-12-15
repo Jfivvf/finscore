@@ -13,3 +13,4 @@ numpy
 urllib3
 streamlit
 plotly
+PyMuPDF==1.26.6
