@@ -43,13 +43,14 @@ def orchestrator_node(state: State) -> dict:
     few_shot.append(HumanMessage(content="Как дела у ит-грандов"))
     few_shot.append(AIMessage(content='{"task_type": "information", "task": "Как дела у ит-грандовIT"}'))
     
-    response = invoke_with_retry(model, few_shot + [HumanMessage(content=message)])
-    if not response:
-        print(f"[Orchestrator]: Сбой сети")
+    try:
+        response = invoke_with_retry(model, few_shot + [HumanMessage(content=message)])
+    except Exception as e:
+        print(f"[Orchestrator]: Сбой сети {e}")
         return {
             "task": "",
             "task_type": "netError",
-            "messages": [response["raw"]]
+            "messages": []
         }
     
     print("orchestrator:")
