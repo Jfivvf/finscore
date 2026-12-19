@@ -8,7 +8,9 @@ pytest==9.2.0
 python-dotenv==1.2.4
 moexalgo
 pandas
+pymupdf
 numpy
 urllib3
 streamlit
 plotly
+deepeval

@@ -10,10 +10,9 @@ from src.client import LLM_SOURCE, set_credentials
 from src.graph import build_graph
 from src.state import initial_state
 import pandas as pd
-from datetime import datetime, timedelta
-from moexalgo import Ticker
 import uuid
 from src.load_state import save_best
+from src.market import add_indicators, last_year, load_daily_candles
 
 # когда подключим реальный RAG по отчётам МСФО надо будет поправить этот текст
 DOCS_SOURCE = "Локальные годовые консолидированные отчёты компаний."
@@ -105,26 +104,9 @@ def score_gauge(score):
 
 @st.cache_data(ttl=3600, show_spinner=False)
 def load_candles(ticker):
-    start = (datetime.now() - timedelta(days=365 + 300)).strftime("%Y-%m-%d")
-    end = datetime.now().strftime("%Y-%m-%d")
-    candles = Ticker(ticker.upper()).candles(start=start, end=end, period="1D")
-    df = candles if isinstance(candles, pd.DataFrame) else pd.DataFrame(candles)
-    if df.empty:
-        return df
-    df = df[["begin", "open", "high", "low", "close", "volume"]].copy()
-    # ВАЖНО: приводим begin к datetime
-    df["begin"] = pd.to_datetime(df["begin"], errors="coerce")
-    df = df.dropna(subset=["begin"])
-    df = df.sort_values("begin").reset_index(drop=True)
-    delta = df["close"].diff()
-    gain = delta.where(delta > 0, 0).rolling(window=14).mean()
-    loss = (-delta.where(delta < 0, 0)).rolling(window=14).mean()
-    df["RSI_14"] = 100 - (100 / (1 + gain / loss))
-    df["SMA_50"] = df["close"].rolling(window=50).mean()
-    df["SMA_200"] = df["close"].rolling(window=200).mean()
-    cutoff = pd.Timestamp.now() - pd.Timedelta(days=365)
-    df = df[df["begin"] >= cutoff].reset_index(drop=True)
-    return df
+    """Те же дневные свечи и те же формулы, что у quant_agent (src/market.py)."""
+    df = load_daily_candles(ticker.upper())
+    return last_year(add_indicators(df)) if not df.empty else df
 
 
 def price_figure(df, ticker):
