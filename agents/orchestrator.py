@@ -37,12 +37,15 @@ def orchestrator_node(state: State) -> dict:
     message = state["messages"][-1].content
     history = read()
     few_shot = [SystemMessage(content=prompt)]
+    few_shot.append(HumanMessage(content="Стоит ли получать водительские права?")),
+    few_shot.append(AIMessage(content='{"task_type": "irrelevant", "task": ""}'))
     for item in history:
         few_shot.append(HumanMessage(content=item["task"]))
         few_shot.append(AIMessage(content=f'{{"task_type": "{item['task_type']}", "task": "{item['task']}"}}'))
     few_shot.append(HumanMessage(content="Как дела у ит-грандов"))
     few_shot.append(AIMessage(content='{"task_type": "information", "task": "Как дела у ит-грандовIT"}'))
-    
+    few_shot.append(HumanMessage(content="Кого из компании ты считаешь душой любой встречи?")),
+    few_shot.append(AIMessage(content='{"task_type": "irrelevant", "task": ""}'))
     try:
         response = invoke_with_retry(model, few_shot + [HumanMessage(content=message)])
     except Exception as e:
@@ -70,6 +73,8 @@ def orchestrator_node(state: State) -> dict:
             task += "Посмотри еще ВТБ VTBR, Сбер SBER, Альфа-банк AFKS, Т-банк T, Совкомбанк SVCB"
         if "IT" in task:
             task += "Посмотри еще Яндекс YDEX, Мегафон MFON, Озон OZON, МТС MTSS"
+        if "металл" in task:
+            task += "Посмотри еще НЛМК NLMK, Норникель GMKN, Северсталь CHMF"
     
     print(task, task_type, response["raw"].usage_metadata, "\n\n")
     return {

@@ -33,7 +33,7 @@ def get_client(temperature = 0.1):
             max_tokens=1500,
             max_retries=2
         )
-    print("Не задан путь до сертификата МинЦифры")
+    # print("Не задан путь до сертификата МинЦифры")
     return GigaChat(
         credentials = key,
         model=LLM_SOURCE,
