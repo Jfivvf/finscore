@@ -43,7 +43,7 @@ from deepeval.metrics import (
 )
 
 
-with open(Path(__file__).parent / "RAGandTypeCases.json", "r", encoding="utf-8") as f:
+with open(Path(__file__).parent / "RAGTypeQuantCases.json", "r", encoding="utf-8") as f:
     GOLDEN = json.load(f)
 
 def build_test_case(golden: dict) -> LLMTestCase:
