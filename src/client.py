@@ -5,7 +5,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-LLM_SOURCE = "GigaChat-2-Pro"
+LLM_SOURCE = "GigaChat-2"
 
 _credentials: ContextVar[str | None] = ContextVar("gigachat_credentials", default=None)
 _scope: ContextVar[str | None] = ContextVar("gigachat_scope", default=None)
@@ -30,7 +30,7 @@ def get_client(temperature = 0.1):
             scope=scope,
             ca_cert_path=cert_path,
             temperature=temperature,
-            max_tokens=1500,
+            max_tokens=4500,
             max_retries=2
         )
     # print("Не задан путь до сертификата МинЦифры")
@@ -40,6 +40,6 @@ def get_client(temperature = 0.1):
         scope=scope,
         verify_ssl_certs=False,
         temperature=temperature,
-        max_tokens=1500,
+        max_tokens=4500,
         max_retries=2
     )
