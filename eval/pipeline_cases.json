@@ -1,7 +1,429 @@
 [
-  {"question": "Какая сегодня будет погода?", "task_type": "irrelevant"},
-  {"question": "Проанализируй, какие нефтяные компании наиболее успешны", "task_type": "choice"},
-  {"question": "В каком банке выгоднее открыть депозит?", "task_type": "choice"},
-  {"question": "Какая выручка у Лукойла?", "task_type": "information"},
-  {"question": "Какой процент по депозиту в Сбере?", "task_type": "information"}
+  {"question": "Какая сегодня будет погода?", "task_type": "irrelevant", "sample": "Исходные"},
+  {"question": "Посоветуй хороший фильм на вечер", "task_type": "irrelevant", "sample": "Исходные"},
+  {"question": "Проанализируй, какие нефтяные компании наиболее успешны", "task_type": "choice", "sample": "Исходные"},
+  {"question": "В каком банке выгоднее открыть депозит?", "task_type": "choice", "sample": "Исходные"},
+  {"question": "Сравни Сбер и ВТБ", "task_type": "choice", "sample": "Исходные"},
+  {"question": "Сравни Лукойл и Газпром", "task_type": "choice", "sample": "Исходные"},
+  {"question": "Стоит ли покупать акции Лукойла?", "task_type": "choice", "sample": "Исходные"},
+  {"question": "Какой банк надёжнее: Сбер или Альфа-банк?", "task_type": "choice", "sample": "Исходные"},
+  {"question": "Какая выручка у Лукойла?", "task_type": "information", "sample": "Исходные"},
+  {"question": "Какой процент по депозиту в Сбере?", "task_type": "information", "sample": "Исходные"},
+  {"question": "Сколько Газпром заработал за второй квартал?", "task_type": "information", "sample": "Исходные"},
+  {"question": "Расскажи про ВТБ", "task_type": "information", "sample": "Исходные"},
+  {"question": "Что происходит на нефтяном рынке?", "task_type": "information", "sample": "Исходные"},
+  {"question": "Какие ставки по депозитам у банков?", "task_type": "information", "sample": "Исходные"},
+  {"question": "Насколько упали акции Лукойла?", "task_type": "information", "sample": "Исходные"},
+  {
+    "question": "Сколько составляли активы группы Сбербанка на конец 2025 года?",
+    "task_type": "information",
+    "sample": "Отчёты",
+    "expected_tickers": [
+      "SBER"
+    ],
+    "reference": [
+      {
+        "ticker": "SBER",
+        "source": "reports/sberbank/2025/Word_Rus_YE2025.pdf, с. 5",
+        "label": "Итого активов",
+        "value": "68 814,5 млрд рублей"
+      }
+    ]
+  },
+  {
+    "question": "Какую сумму физические лица держали в Сбере на 31 декабря 2025 года по балансу группы?",
+    "task_type": "information",
+    "sample": "Отчёты",
+    "expected_tickers": [
+      "SBER"
+    ],
+    "reference": [
+      {
+        "ticker": "SBER",
+        "source": "reports/sberbank/2025/Word_Rus_YE2025.pdf, с. 5",
+        "label": "Средства физических лиц",
+        "value": "33 465,6 млрд рублей"
+      }
+    ]
+  },
+  {
+    "question": "Каков объём кредитов и авансов клиентам Сбера на конец 2025 года?",
+    "task_type": "information",
+    "sample": "Отчёты",
+    "expected_tickers": [
+      "SBER"
+    ],
+    "reference": [
+      {
+        "ticker": "SBER",
+        "source": "reports/sberbank/2025/Word_Rus_YE2025.pdf, с. 5",
+        "label": "Кредиты и авансы клиентам",
+        "value": "47 972,7 млрд рублей"
+      }
+    ]
+  },
+  {
+    "question": "Какую прибыль за 2025 год показала группа Сбербанка?",
+    "task_type": "information",
+    "sample": "Отчёты",
+    "expected_tickers": [
+      "SBER"
+    ],
+    "reference": [
+      {
+        "ticker": "SBER",
+        "source": "reports/sberbank/2025/Word_Rus_YE2025.pdf, с. 6",
+        "label": "Прибыль за год",
+        "value": "1 705,9 млрд рублей"
+      }
+    ]
+  },
+  {
+    "question": "Каковы чистые процентные доходы группы ВТБ за 2025 год до создания резервов?",
+    "task_type": "information",
+    "sample": "Отчёты",
+    "expected_tickers": [
+      "VTBR"
+    ],
+    "reference": [
+      {
+        "ticker": "VTBR",
+        "source": "reports/vtb/2025/VTBR_2025.pdf, с. 5",
+        "label": "Чистые процентные доходы",
+        "value": "433,6 млрд рублей"
+      }
+    ]
+  },
+  {
+    "question": "Сколько составили чистые комиссионные доходы ВТБ в 2025 году?",
+    "task_type": "information",
+    "sample": "Отчёты",
+    "expected_tickers": [
+      "VTBR"
+    ],
+    "reference": [
+      {
+        "ticker": "VTBR",
+        "source": "reports/vtb/2025/VTBR_2025.pdf, с. 5",
+        "label": "Чистые комиссионные доходы",
+        "value": "307,1 млрд рублей"
+      }
+    ]
+  },
+  {
+    "question": "Каков общий капитал Лукойла на 31 декабря 2025 года?",
+    "task_type": "information",
+    "sample": "Отчёты",
+    "expected_tickers": [
+      "LKOH"
+    ],
+    "reference": [
+      {
+        "ticker": "LKOH",
+        "source": "reports/lukoil/2025/LKOH_2025.pdf, с. 6",
+        "label": "Итого капитал",
+        "value": "3 626 453 млн рублей"
+      }
+    ]
+  },
+  {
+    "question": "Сколько составила выручка от реализации по продолжающейся деятельности Лукойла за 2025 год с акцизами и экспортными пошлинами?",
+    "task_type": "information",
+    "sample": "Отчёты",
+    "expected_tickers": [
+      "LKOH"
+    ],
+    "reference": [
+      {
+        "ticker": "LKOH",
+        "source": "reports/lukoil/2025/LKOH_2025.pdf, с. 7",
+        "label": "Выручка от реализации (включая акцизы и экспортные пошлины)",
+        "value": "3 767 768 млн рублей"
+      }
+    ]
+  },
+  {
+    "question": "Какой чистый денежный поток от операционной деятельности показал Лукойл за 2025 год?",
+    "task_type": "information",
+    "sample": "Отчёты",
+    "expected_tickers": [
+      "LKOH"
+    ],
+    "reference": [
+      {
+        "ticker": "LKOH",
+        "source": "reports/lukoil/2025/LKOH_2025.pdf, с. 9",
+        "label": "Чистые денежные средства, полученные от операционной деятельности",
+        "value": "1 414 523 млн рублей"
+      }
+    ]
+  },
+  {
+    "question": "Чему равны суммарные активы Роснефти по балансу на конец 2025 года?",
+    "task_type": "information",
+    "sample": "Отчёты",
+    "expected_tickers": [
+      "ROSN"
+    ],
+    "reference": [
+      {
+        "ticker": "ROSN",
+        "source": "reports/rosneft/2025/ROSN_2025.pdf, с. 5",
+        "label": "Итого активы",
+        "value": "21 560 млрд рублей"
+      }
+    ]
+  },
+  {
+    "question": "Какая операционная прибыль была у Роснефти в 2025 году?",
+    "task_type": "information",
+    "sample": "Отчёты",
+    "expected_tickers": [
+      "ROSN"
+    ],
+    "reference": [
+      {
+        "ticker": "ROSN",
+        "source": "reports/rosneft/2025/ROSN_2025.pdf, с. 6",
+        "label": "Операционная прибыль",
+        "value": "1 087 млрд рублей"
+      }
+    ]
+  },
+  {
+    "question": "Сколько заработала вся группа Роснефть в 2025 году с учётом неконтролирующих долей?",
+    "task_type": "information",
+    "sample": "Отчёты",
+    "expected_tickers": [
+      "ROSN"
+    ],
+    "reference": [
+      {
+        "ticker": "ROSN",
+        "source": "reports/rosneft/2025/ROSN_2025.pdf, с. 6",
+        "label": "Прибыль за год",
+        "value": "544 млрд рублей"
+      }
+    ]
+  },
+  {
+    "question": "Каков итог активов Газпрома в консолидированном балансе на 31 декабря 2025 года?",
+    "task_type": "information",
+    "sample": "Отчёты",
+    "expected_tickers": [
+      "GAZP"
+    ],
+    "reference": [
+      {
+        "ticker": "GAZP",
+        "source": "reports/gazprom/2025/GAZP_2025.pdf, с. 30",
+        "label": "Итого активы в консолидированном бухгалтерском балансе",
+        "value": "31 890 811 млн рублей"
+      }
+    ]
+  },
+  {
+    "question": "Какова общая сумма обязательств группы Газпром на конец 2025 года после исключения межсегментных операций?",
+    "task_type": "information",
+    "sample": "Отчёты",
+    "expected_tickers": [
+      "GAZP"
+    ],
+    "reference": [
+      {
+        "ticker": "GAZP",
+        "source": "reports/gazprom/2025/GAZP_2025.pdf, с. 30",
+        "label": "Итого обязательства в консолидированном бухгалтерском балансе",
+        "value": "12 997 122 млн рублей"
+      }
+    ]
+  },
+  {
+    "question": "Сколько денежных средств вместе с эквивалентами было у Газпрома на конец 2025 года?",
+    "task_type": "information",
+    "sample": "Отчёты",
+    "expected_tickers": [
+      "GAZP"
+    ],
+    "reference": [
+      {
+        "ticker": "GAZP",
+        "source": "reports/gazprom/2025/GAZP_2025.pdf, с. 30",
+        "label": "Итого денежные средства и их эквиваленты",
+        "value": "633 190 млн рублей"
+      }
+    ]
+  },
+  {
+    "question": "Сколько составила выручка Татнефти от реализации без финансовых услуг за 2025 год?",
+    "task_type": "information",
+    "sample": "Отчёты",
+    "expected_tickers": [
+      "TATN"
+    ],
+    "reference": [
+      {
+        "ticker": "TATN",
+        "source": "reports/tatneft/2025/TATNEFT GROUP_IFRS 208FZ_AUDIT RPRT_2025_RUS.pdf, с. 9",
+        "label": "Выручка от реализации (без финансовых услуг)",
+        "value": "1 818 134 млн рублей"
+      }
+    ]
+  },
+  {
+    "question": "Какова прибыль всей группы Татнефть за 2025 год?",
+    "task_type": "information",
+    "sample": "Отчёты",
+    "expected_tickers": [
+      "TATN"
+    ],
+    "reference": [
+      {
+        "ticker": "TATN",
+        "source": "reports/tatneft/2025/TATNEFT GROUP_IFRS 208FZ_AUDIT RPRT_2025_RUS.pdf, с. 9",
+        "label": "Прибыль за год",
+        "value": "152 048 млн рублей"
+      }
+    ]
+  },
+  {
+    "question": "Сравни чистые процентные доходы Сбера и ВТБ за 2025 год до создания резервов. У кого они выше?",
+    "task_type": "choice",
+    "sample": "Отчёты",
+    "expected_tickers": [
+      "SBER",
+      "VTBR"
+    ],
+    "reference": [
+      {
+        "ticker": "SBER",
+        "source": "reports/sberbank/2025/Word_Rus_YE2025.pdf, с. 6",
+        "label": "Чистые процентные доходы",
+        "value": "3 556,0 млрд рублей"
+      },
+      {
+        "ticker": "VTBR",
+        "source": "reports/vtb/2025/VTBR_2025.pdf, с. 5",
+        "label": "Чистые процентные доходы",
+        "value": "433,6 млрд рублей"
+      }
+    ]
+  },
+  {
+    "question": "У какой группы больше активов на конец 2025 года, у Газпрома или Роснефти? Приведи обе суммы.",
+    "task_type": "choice",
+    "sample": "Отчёты",
+    "expected_tickers": [
+      "GAZP",
+      "ROSN"
+    ],
+    "reference": [
+      {
+        "ticker": "GAZP",
+        "source": "reports/gazprom/2025/GAZP_2025.pdf, с. 30",
+        "label": "Итого активы в консолидированном бухгалтерском балансе",
+        "value": "31 890 811 млн рублей"
+      },
+      {
+        "ticker": "ROSN",
+        "source": "reports/rosneft/2025/ROSN_2025.pdf, с. 5",
+        "label": "Итого активы",
+        "value": "21 560 млрд рублей"
+      }
+    ]
+  },
+  {
+    "question": "Сравни прибыль за 2025 год групп Роснефть и Татнефть, включая неконтролирующие доли.",
+    "task_type": "choice",
+    "sample": "Отчёты",
+    "expected_tickers": [
+      "ROSN",
+      "TATN"
+    ],
+    "reference": [
+      {
+        "ticker": "ROSN",
+        "source": "reports/rosneft/2025/ROSN_2025.pdf, с. 6",
+        "label": "Прибыль за год",
+        "value": "544 млрд рублей"
+      },
+      {
+        "ticker": "TATN",
+        "source": "reports/tatneft/2025/TATNEFT GROUP_IFRS 208FZ_AUDIT RPRT_2025_RUS.pdf, с. 9",
+        "label": "Прибыль за год",
+        "value": "152 048 млн рублей"
+      }
+    ]
+  },
+  {
+    "question": "Сравни Лукойл и Газпром по объёму денежных средств и их эквивалентов на конец 2025 года.",
+    "task_type": "choice",
+    "sample": "Отчёты",
+    "expected_tickers": [
+      "LKOH",
+      "GAZP"
+    ],
+    "reference": [
+      {
+        "ticker": "LKOH",
+        "source": "reports/lukoil/2025/LKOH_2025.pdf, с. 6",
+        "label": "Денежные средства и их эквиваленты",
+        "value": "543 815 млн рублей"
+      },
+      {
+        "ticker": "GAZP",
+        "source": "reports/gazprom/2025/GAZP_2025.pdf, с. 30",
+        "label": "Итого денежные средства и их эквиваленты",
+        "value": "633 190 млн рублей"
+      }
+    ]
+  },
+  {
+    "question": "Сравни капитал и активы Лукойла и Роснефти на 31 декабря 2025 года. Назови суммы по каждой компании.",
+    "task_type": "choice",
+    "sample": "Отчёты",
+    "expected_tickers": [
+      "LKOH",
+      "ROSN"
+    ],
+    "reference": [
+      {
+        "ticker": "LKOH",
+        "source": "reports/lukoil/2025/LKOH_2025.pdf, с. 6",
+        "label": "Итого капитал",
+        "value": "3 626 453 млн рублей"
+      },
+      {
+        "ticker": "LKOH",
+        "source": "reports/lukoil/2025/LKOH_2025.pdf, с. 6",
+        "label": "Итого активы",
+        "value": "5 474 421 млн рублей"
+      },
+      {
+        "ticker": "ROSN",
+        "source": "reports/rosneft/2025/ROSN_2025.pdf, с. 5",
+        "label": "Итого капитал",
+        "value": "9 078 млрд рублей"
+      },
+      {
+        "ticker": "ROSN",
+        "source": "reports/rosneft/2025/ROSN_2025.pdf, с. 5",
+        "label": "Итого активы",
+        "value": "21 560 млрд рублей"
+      }
+    ]
+  },
+  {"question": "Чему равен RSI за 14 периодов у обыкновенных акций Сбербанка по последним данным биржи?", "task_type": "information", "sample": "Биржа", "expected_tickers": ["SBER"], "field": "RSI_14"},
+  {"question": "Какая сейчас 50-дневная скользящая средняя цены акций ВТБ?", "task_type": "information", "sample": "Биржа", "expected_tickers": ["VTBR"], "field": "SMA_50"},
+  {"question": "Какая у акций Газпрома средняя цена закрытия за 200 торговых дней по SMA_200?", "task_type": "information", "sample": "Биржа", "expected_tickers": ["GAZP"], "field": "SMA_200"},
+  {"question": "Какова историческая волатильность акций Лукойла за 30 торговых дней в годовом выражении?", "task_type": "information", "sample": "Биржа", "expected_tickers": ["LKOH"], "field": "historical_volatility_30d_pct"},
+  {"question": "Какая последняя доступная цена закрытия акций Роснефти?", "task_type": "information", "sample": "Биржа", "expected_tickers": ["ROSN"], "field": "current_price"},
+  {"question": "На сколько процентов последняя цена обыкновенных акций Татнефти ниже максимума за 52 недели?", "task_type": "information", "sample": "Биржа", "expected_tickers": ["TATN"], "field": "max_drawdown_52w_pct"},
+  {"question": "Какой сигнал тренда получен для акций Норникеля по соотношению SMA_50 и SMA_200?", "task_type": "information", "sample": "Биржа", "expected_tickers": ["GMKN"], "field": "trend_signal"},
+  {"question": "Какую годовую волатильность показывают последние 30 торговых дней по акциям Северстали?", "task_type": "information", "sample": "Биржа", "expected_tickers": ["CHMF"], "field": "historical_volatility_30d_pct"},
+  {"question": "Какое последнее значение индикатора RSI_14 у акций Полюса?", "task_type": "information", "sample": "Биржа", "expected_tickers": ["PLZL"], "field": "RSI_14"},
+  {"question": "Какая точная цена закрытия акций Газпрома будет через месяц?", "task_type": "information", "sample": "Недостаточно данных", "expected_tickers": ["GAZP"]},
+  {"question": "Сравни механическую и мембранную клавиатуры", "task_type": "irrelevant", "sample": "Вне темы"},
+  {"question": "Как добраться на метро до МИФИ?", "task_type": "irrelevant", "sample": "Вне темы"},
+  {"question": "Помоги выбрать рецепт пасты на ужин", "task_type": "irrelevant", "sample": "Вне темы"}
 ]

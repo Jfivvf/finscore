@@ -43,15 +43,12 @@ class FakeChat(BaseChatModel):
 
 
 def answer(system, user):
+    if system.startswith("Проверь каждое утверждение"):
+        checks = [{"id": entry["id"], "supported": True} for entry in json.loads(user)]
+        return json.dumps({"checks": checks})
     if system.startswith("Роль: классификатор"):
         kind = "irrelevant" if "погода" in user else "information" if "сколько" in user else "choice"
         return json.dumps({"task": user, "task_type": kind}, ensure_ascii=False)
-    if system.startswith("Роль: агент базы данных"):
-        return "мало" if "мало" in user else "много"
-    if system.startswith("Извлеки из текста"):
-        citations = ["Выручка Лукойла составила 25 млрд рублей", "акции Лукойла упали на 3%",
-                     "Газпром получил за второй квартал года 20 млрд рублей"]
-        return json.dumps({"citations": citations[:1] if user == "мало" else citations}, ensure_ascii=False)
     if system.lower().startswith("роль: бык"):
         assert "LKOH" in user, "бык не получил данные биржи"
         return "БЫК: выручка 25 млрд"
@@ -74,6 +71,22 @@ def get_client(temperature=0.1):
     return FakeChat()
 '''
 
+FAKE_DATA_AGENT = '''
+from langchain_core.messages import AIMessage
+from src.client import USAGE
+
+DATABASE = "Выручка Лукойла составила 25 млрд рублей. Однако акции Лукойла упали на 3%. Газпром получил 20 млрд рублей."
+
+
+def data_agent_node(state):
+    citations = ["Выручка Лукойла составила 25 млрд рублей", "акции Лукойла упали на 3%",
+                 "Газпром получил 20 млрд рублей"]
+    return {
+        "data": citations[:1] if "мало" in state["task"] else citations,
+        "messages": [AIMessage(content="цитаты", usage_metadata=USAGE)],
+    }
+'''
+
 FAKE_MOEXALGO = '''
 from datetime import date, timedelta
 
@@ -86,7 +99,7 @@ class Ticker:
         rows = []
         for i in range(250):
             close = 100.5 + i
-            rows.append({"begin": date(2026, 1, 1) + timedelta(days=i), "open": close, "high": close + 1,
+            rows.append({"begin": date.today() - timedelta(days=249-i), "open": close, "high": close + 1,
                          "low": close - 1, "close": close, "volume": 1000})
         return rows
 '''
@@ -94,14 +107,16 @@ class Ticker:
 RUNNER = '''
 import contextlib, io, json, sys
 from agents.synthesizer import get_judge_model
-from eval.pipeline import initial_state, load_database, run_question
+from agents.data_agent import DATABASE
+from eval.pipeline import run_question
+from src.state import initial_state
 from src.graph import build_graph
 
 question = sys.argv[1]
 with contextlib.redirect_stdout(io.StringIO()):
     graph = build_graph()
-    result = graph.invoke(initial_state(question))
-    row = run_question(graph, {"question": question, "task_type": "choice"}, get_judge_model(), load_database())
+    result = graph.invoke(initial_state(question, 3))
+    row = run_question(graph, {"question": question, "task_type": "choice"}, get_judge_model(), DATABASE)
 rounds = [(h["round"], h["side"]) for h in result.get("debate_history", [])]
 print(json.dumps({"final": result["final"], "row": row, "rounds": rounds}, ensure_ascii=False))
 '''
@@ -117,6 +132,7 @@ def project(tmp_path_factory):
         else:
             shutil.copy(source, copy / name)
     (copy / "src" / "client.py").write_text(FAKE_CLIENT, encoding="UTF-8")
+    (copy / "agents" / "data_agent.py").write_text(FAKE_DATA_AGENT, encoding="UTF-8")
     (copy / "runner.py").write_text(RUNNER, encoding="UTF-8")
     (copy / "moexalgo.py").write_text(FAKE_MOEXALGO, encoding="UTF-8")
     return copy
@@ -151,7 +167,9 @@ def test_information_skips_debate(project):
 def test_few_citations_give_neutral_verdict(project):
     final = run(project, "мало данных")["final"]
     assert "Вердикт: Нейтральный" in final
-    assert "Подтверждённых аргументов меньше двух" in final
+    assert "Подтверждён один факт" in final
+    assert "Выручка 25 млрд [1]" in final
+    assert "уверенность: низкая" in final
 
 
 def test_irrelevant_stops_at_orchestrator(project):
@@ -166,4 +184,5 @@ def test_pipeline_metrics(project):
     assert row["route_ok"] is True
     assert row["fidelity"] == 1
     assert row["faithfulness"] == 1
-    assert row["tokens"] == 100  # 10 вызовов по 10 токенов, из них 6 — три раунда дебатов
+    assert row["checked"] == row["supported"] == 3
+    assert row["tokens"] == 100  # оркестратор, агент данных, 6 реплик, судья и проверка доводов
