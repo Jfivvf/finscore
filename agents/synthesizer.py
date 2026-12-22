@@ -1192,6 +1192,7 @@ def recover_market_score(ticker):
     else:
         reason = "Не удалось получить котировки." if not citations else "Не хватает значений SMA за 50 и 200 дней."
         update["final"] = f"{ticker} — балл не рассчитан. {reason}"
+    update["judge_arguments"] = []
     return update
 
 
@@ -1225,7 +1226,7 @@ def profit_pair(lines, year):
 
 
 @lru_cache(maxsize=64)
-def report_growth(path, modified):
+def report_growth(path):
     import pymupdf
 
     with pymupdf.open(path) as doc:
@@ -1258,7 +1259,7 @@ def investment_top(task):
             continue
         try:
             path = pdf_reports.latest_report(key)
-            result = report_growth(path, path.stat().st_mtime_ns) if path else None
+            result = report_growth(path) if path else None
         except (OSError, ValueError, RuntimeError):
             continue
         if result and company.get("tickers"):
@@ -1310,18 +1311,20 @@ def synthesizer_node(state: State, model=None) -> dict:
     """Узел графа: выбирает режим по task_type."""
     messages = state.get("messages", [])
     task = messages[0].content if messages and isinstance(messages[0], HumanMessage) else state.get("task", "")
-    if state["task_type"] in ("information", "choice") and (answer := reference_answer(task, model)):
+    if answer := reference_answer(task, model):
+        answer["judge_arguments"] = []
         return answer
 
     citations = get_sources(state)
     tickers = get_tickers(state)
     if not tickers and not citations and (ranking := investment_top(task)):
+        ranking["judge_arguments"] = []
         return ranking
     ungrounded_choice = state["task_type"] == "choice" and not citations
     if ungrounded_choice and len(tickers) <= 1:
         ticker = tickers[0] if tickers else None
         if not ticker and (comparison := compare_stocks_and_deposits(task or "")):
-            return {"final": comparison, "messages": []}
+            return {"final": comparison, "messages": [], "judge_arguments": []}
         yandex = re.search(r"\b(?:яндекс(?:а|у|ом|е)?|yandex|ydex)\b", task or "", re.I)
         historical = re.search(r"\b(?:yndx|yandex n\.?v|20\d\d)\b", task or "", re.I)
         if yandex and not historical and ticker in {None, "YNDX", "YDEX"}:
@@ -1329,16 +1332,26 @@ def synthesizer_node(state: State, model=None) -> dict:
         if ticker and ticker != "YNDX" and not historical:
             return recover_market_score(ticker)
 
+    judge_arguments = []
     recorder = RecordingModel(model or get_judge_model())
     if state["task_type"] == "information" or (ungrounded_choice and not tickers):
         result = answer_information(recorder, task, citations)
     else:
         verdict = judge(recorder, state.get("bull_argument", ""), state.get("bear_argument", ""),
                         citations, tickers, state.get("task", ""))
+        judge_arguments = verdict.get("arguments", [])
+        try:
+            from agents.memory import reflect
+        except ModuleNotFoundError as exc:
+            if exc.name != "agents.memory":
+                raise
+        else:
+            reflect(judge_arguments)
         result = format_final(verdict, citations)
 
     print(result, "\n\n")
     return {
         "final": result,
+        "judge_arguments": judge_arguments,
         "messages": recorder.responses
     }
