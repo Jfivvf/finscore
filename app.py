@@ -45,8 +45,20 @@ def show_turn(entry):
 
 
 def run_graph(question, rounds):
-    result = {"id": str(uuid.uuid4()), "trace": [], "task": "", "task_type": "", "history": [], "final": "", "error": "",
-              "notice": "", "quant": {}, "tickers": [], "citations": []}
+    result = {
+    "id": str(uuid.uuid4()),
+    "trace": [],
+    "task": "",
+    "task_type": "",
+    "history": [],
+    "final": "",
+    "error": "",
+    "notice": "",
+    "quant": {},
+    "tickers": [],
+    "citations": [],
+    "judge_arguments": [],
+    }
     started = time.time()
     with st.status("Агенты работают...", expanded=True) as status:
         try:
@@ -74,6 +86,7 @@ def run_graph(question, rounds):
                         show_turn(entry)
                     if node == "synthesizer":
                         result["final"] = payload.get("final", "")
+                        result["judge_arguments"] = payload.get("judge_arguments", [])
         except Exception as e:
             result["error"] = f"{type(e).__name__}: {e}"
             status.update(label="Ошибка", state="error")
