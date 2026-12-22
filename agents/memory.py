@@ -19,13 +19,17 @@ NAMES = {
 
 
 def enabled():
+    """Проверяет, включена ли память."""
     return os.getenv("FINSCORE_MEMORY", "1") != "0"
 
 
 def load(side):
+    """Загружает уроки конкретного агента."""
     if side not in NAMES:
         return []
+
     path = MEMORY_DIR / f"{side}.json"
+
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
 
@@ -44,7 +48,7 @@ def load(side):
 
 def liked(side, limit=3):
     """
-    Возвращает хорошие аргументы из дебатов, которые пользователь одобрил.
+    Возвращает хорошие аргументы из дебатов,которые пользователь одобрил.
     """
     if side not in NAMES:
         return []
@@ -53,6 +57,7 @@ def liked(side, limit=3):
 
     for state in read_best():
         arguments = state.get("judge_arguments", [])
+
         if not isinstance(arguments, list):
             continue
 
@@ -63,11 +68,11 @@ def liked(side, limit=3):
             if argument.get("side") != side:
                 continue
 
-            # Берём только аргументы с сильным подтверждением
+            # Берём только аргументы с сильным подтверждением.
             if argument.get("evidence") != "strong":
                 continue
 
-            # Если судья указал причину ошибки, аргумент не используем
+            # Если судья указал причину ошибки, аргумент не используем.
             if argument.get("note"):
                 continue
 
@@ -76,7 +81,7 @@ def liked(side, limit=3):
             if not isinstance(text, str) or not text.strip():
                 continue
 
-            # Убираем конкретные числовые значениячтобы пример был полезен для других компаний.
+            # Убираем конкретные числовые значения,чтобы пример был полезен для других компаний.
             text = re.sub(
                 r"\d+(?:[.,]\d+)?",
                 "N",
@@ -92,6 +97,7 @@ def liked(side, limit=3):
 
 
 def has_experience(side):
+    """Проверяет, есть ли у агента опыт."""
     if not enabled():
         return False
 
@@ -99,38 +105,48 @@ def has_experience(side):
 
 
 def make_recall_tool(side):
+    """Создаёт инструмент чтения памяти для конкретной стороны."""
 
     @tool
     def recall_experience() -> str:
+        """
+        Прочитать собственные уроки и хорошие аргументы
+        из предыдущих дебатов.
+        """
         if not enabled():
             return json.dumps(
                 {"lessons": [], "liked": []},
                 ensure_ascii=False
             )
+
         result = {
             "lessons": load(side),
             "liked": liked(side),
         }
+
         return json.dumps(result, ensure_ascii=False, indent=2)
 
     return recall_experience
 
 
 def make_save_tool(side):
-    """инструмент сохранения урока"""
+    """Создаёт инструмент сохранения урока."""
 
     @tool
     def save_lesson(lesson: str) -> str:
         """
-        Сохраняет ообщее правило, которое поможет лучше аргументировать позицию в следующих дебатах.
+        Сохранить общее правило, которое поможет
+        лучше аргументировать позицию в следующих дебатах.
         """
         lesson = lesson.strip()
+
         if not lesson or len(lesson) > LESSON_MAX_LENGTH:
             return json.dumps(
                 {"saved": False, "reason": "invalid_length"},
                 ensure_ascii=False
             )
 
+        # Не сохраняем уроки с конкретными числами.
         if any(char.isdigit() for char in lesson):
             return json.dumps(
                 {"saved": False, "reason": "contains_numbers"},
@@ -138,11 +154,16 @@ def make_save_tool(side):
             )
 
         lessons = load(side)
-        # Убираем повтор, если такой урок уже существует
+
+        # Убираем повтор, если такой урок уже существует.
         lessons = [item for item in lessons if item != lesson]
+
         lessons.append(lesson)
+
         MEMORY_DIR.mkdir(parents=True, exist_ok=True)
+
         path = MEMORY_DIR / f"{side}.json"
+
         path.write_text(
             json.dumps(
                 lessons[-LIMIT:],
@@ -172,9 +193,13 @@ def reflect(arguments, model=None):
         return []
 
     reflection_model = model or get_client()
+
     responses = []
+
     for side, name in NAMES.items():
+
         own_arguments = []
+
         for argument in arguments:
             if not isinstance(argument, dict):
                 continue
@@ -193,6 +218,7 @@ def reflect(arguments, model=None):
             continue
 
         save_tool = make_save_tool(side)
+
         try:
             model_with_tools = reflection_model.bind_tools(
                 [save_tool]
@@ -233,7 +259,9 @@ def reflect(arguments, model=None):
             ])
 
             responses.append(response)
+
             tool_calls = getattr(response, "tool_calls", []) or []
+
             saved = False
 
             for call in tool_calls:
@@ -241,14 +269,17 @@ def reflect(arguments, model=None):
                     continue
 
                 result = save_tool.invoke(call.get("args", {}))
+
                 print(
                     f"[Memory] {name}: "
                     f"{call.get('args', {})} -> {result}"
                 )
+
                 try:
                     saved = json.loads(result).get("saved", False)
                 except (TypeError, ValueError):
                     saved = False
+
                 break
 
             if not saved:
@@ -256,10 +287,12 @@ def reflect(arguments, model=None):
                     f"[Memory] {name}: "
                     "модель не сохранила новый урок."
                 )
+
         except Exception as error:
             print(
                 f"[Memory] {name}: "
                 f"ошибка обновления памяти: "
                 f"{type(error).__name__}: {error}"
             )
+
     return responses
