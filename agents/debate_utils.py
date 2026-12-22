@@ -6,7 +6,7 @@ from langchain_core.messages import (
     ToolMessage,
 )
 from agents.synthesizer import get_citations, format_citations
-from agents import memor
+from agents import memory
 from src.client import get_client
 
 
