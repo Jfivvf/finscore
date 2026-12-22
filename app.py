@@ -46,18 +46,18 @@ def show_turn(entry):
 
 def run_graph(question, rounds):
     result = {
-    "id": str(uuid.uuid4()),
-    "trace": [],
-    "task": "",
-    "task_type": "",
-    "history": [],
-    "final": "",
-    "error": "",
-    "notice": "",
-    "quant": {},
-    "tickers": [],
-    "citations": [],
-    "judge_arguments": [],
+        "id": str(uuid.uuid4()),
+        "trace": [],
+        "task": "",
+        "task_type": "",
+        "history": [],
+        "final": "",
+        "error": "",
+        "notice": "",
+        "quant": {},
+        "tickers": [],
+        "citations": [],
+        "judge_arguments": [],
     }
     started = time.time()
     with st.status("Агенты работают...", expanded=True) as status:
@@ -95,12 +95,12 @@ def run_graph(question, rounds):
     return result
 
 
-def score_gauge(score):
+def score_gauge(score, title = "Скоринговый бал"):
     fig = go.Figure(go.Indicator(
         mode="gauge+number",
         value=score,
         number={"valueformat": "+.2f"},
-        title={"text": "Скоринговый балл"},
+        title={"text": title},
         gauge={
             "axis": {"range": [-1, 1]},
             "bar": {"color": "#333"},
@@ -233,14 +233,26 @@ def render_result(result):
             show_turn(entry)
     if result["final"]:
         st.subheader("Итоговый отчёт")
-        match = re.search(r"Балл:\s*([+-]?\d+(?:\.\d+)?)", result["final"])
+        match = re.findall(r"Балл\s+([A-Z][A-Z0-9]*):\s*([+-]?\d+(?:\.\d+)?)", result["final"])
         if match:
-            st.plotly_chart(score_gauge(float(match.group(1))), use_container_width=True)
-            st.caption(
-                f"🟥 {VERDICT_NEGATIVE} · "
-                f"⬜ {VERDICT_NEUTRAL} · "
-                f"🟩 {VERDICT_POSITIVE}"
-            )
+            tabs = st.tabs([elem[0] for elem in match])
+            for tab, (ticker, score) in zip(tabs, match):
+                with tab:
+                    st.plotly_chart(score_gauge(float(score), ticker), use_container_width=True)
+                    st.caption(
+                        f"🟥 {VERDICT_NEGATIVE} · "
+                        f"⬜ {VERDICT_NEUTRAL} · "
+                        f"🟩 {VERDICT_POSITIVE}"
+                    )
+        else:
+            match = re.search(r"Балл:\s*([+-]?\d+(?:\.\d+)?)", result["final"])
+            if match:
+                st.plotly_chart(score_gauge(float(match.group(1))), use_container_width=True)
+                st.caption(
+                    f"🟥 {VERDICT_NEGATIVE} · "
+                    f"⬜ {VERDICT_NEUTRAL} · "
+                    f"🟩 {VERDICT_POSITIVE}"
+                )
         st.text(result["final"])
         st.download_button("Скачать отчёт", result["final"], file_name="report.txt", mime="text/plain")
         

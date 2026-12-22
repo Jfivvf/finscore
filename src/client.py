@@ -5,7 +5,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-LLM_SOURCE = "GigaChat-2"
+LLM_SOURCE = "GigaChat-2-Pro"
 
 _credentials: ContextVar[str | None] = ContextVar("gigachat_credentials", default=None)
 _scope: ContextVar[str | None] = ContextVar("gigachat_scope", default=None)
