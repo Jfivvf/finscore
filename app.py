@@ -46,18 +46,9 @@ def show_turn(entry):
 
 def run_graph(question, rounds):
     result = {
-        "id": str(uuid.uuid4()),
-        "trace": [],
-        "task": "",
-        "task_type": "",
-        "history": [],
-        "final": "",
-        "error": "",
-        "notice": "",
-        "quant": {},
-        "tickers": [],
-        "citations": [],
-        "judge_arguments": [],
+        "id": str(uuid.uuid4()), "trace": [], "task": "", "task_type": "",
+        "history": [], "final": "", "error": "", "notice": "", "quant": {},
+        "tickers": [], "citations": [], "judge_arguments": [],
     }
     started = time.time()
     with st.status("Агенты работают...", expanded=True) as status:
@@ -74,7 +65,7 @@ def run_graph(question, rounds):
                     if node == "orchestrator" and payload.get("task_type") == "irrelevant":
                         result["notice"] = "Вопрос не относится к финансам и экономике, попробуйте переформулировать."
                     if node == "orchestrator" and payload.get("task_type") == "netError":
-                        result["error"] = result["notice"] = "Ошибка сети"
+                        result["error"] = "Ошибка сети"
                     if node == "data_agent":
                         result["citations"] = payload.get("data") or []
                     if node == "quant_agent":
@@ -156,7 +147,8 @@ def render_prices(ticker):
         st.warning(f"Нет торговых данных по тикеру {ticker}.")
         return
     st.plotly_chart(price_figure(df, ticker), use_container_width=True)
-    st.caption(f"Источник: {MARKET_SOURCE} Свечей: {len(df)}, последняя: {str(df['begin'].iloc[-1])[:16]}.")
+    st.caption(f"Источник: {MARKET_SOURCE} Свечей: {len(df)}, \
+                последняя: {str(df['begin'].iloc[-1])[:16]}.")
 
 
 def render_sources(result):
@@ -233,7 +225,8 @@ def render_result(result):
             show_turn(entry)
     if result["final"]:
         st.subheader("Итоговый отчёт")
-        match = re.findall(r"Балл\s+([A-Z][A-Z0-9]*):\s*([+-]?\d+(?:\.\d+)?)", result["final"])
+        match = re.findall(r"Балл\s+([A-Z][A-Z0-9]*):\s*([+-]?\d+(?:\.\d+)?)",
+                           result["final"])
         if match:
             tabs = st.tabs([elem[0] for elem in match])
             for tab, (ticker, score) in zip(tabs, match):
@@ -280,14 +273,19 @@ def render_result(result):
         render_sources(result)
 
 
-st.set_page_config(page_title="FinScore", page_icon="📈", layout="wide", initial_sidebar_state="expanded")
+st.set_page_config(page_title="FinScore", page_icon="📈",
+                   layout="wide", initial_sidebar_state="expanded")
 st.title("Finscore")
 
 with st.sidebar:
     st.header("Доступ к GigaChat")
     api_key = st.text_input("Authorization key (SberStudio)", type="password",
-                            help="Ключ нужен только для запросов к GigaChat. Он нигде не сохраняется и пропадёт, когда вы закроете или обновите страницу, поэтому его придётся ввести заново.")
-    scope = st.selectbox("Scope", ["GIGACHAT_API_PERS", "GIGACHAT_API_B2B", "GIGACHAT_API_CORP"])
+                            help="Ключ нужен только для запросов к GigaChat. \
+                                  Он нигде не сохраняется и пропадёт, когда \
+                                  вы закроете или обновите страницу, поэтому \
+                                  его придётся ввести заново.")
+    scope = st.selectbox("Scope", ["GIGACHAT_API_PERS", "GIGACHAT_API_B2B",
+                                   "GIGACHAT_API_CORP"])
     if api_key:
         st.session_state["api_key"], st.session_state["scope"] = api_key, scope
     st.caption("Ключ берётся в личном кабинете developers.sber.ru")
