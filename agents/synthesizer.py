@@ -174,11 +174,6 @@ def get_sources(state):
     return sources
 
 
-def get_tickers(state):
-    """Тикеры из запроса без повторов."""
-    return list(dict.fromkeys(str(t).strip().upper() for t in state.get("tickers") or [] if str(t).strip()))
-
-
 def format_citations(citations):
     """Нумерует цитаты для промпта."""
     message = "Цитаты и биржевые данные:\n"
@@ -1300,7 +1295,7 @@ def synthesizer_node(state: State, model=None) -> dict:
         return answer
 
     citations = get_sources(state)
-    tickers = get_tickers(state)
+    tickers = list(dict.fromkeys(str(t).strip().upper() for t in state.get("tickers") or [] if str(t).strip()))
     if not tickers and not citations and (ranking := investment_top(task)):
         ranking["judge_arguments"] = []
         return ranking
