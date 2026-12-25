@@ -108,14 +108,8 @@ class Argument(BaseModel):
 
 
 def load_prompt(name):
-    """Читает промпт из папки agents."""
     with open(DIR / name, "r", encoding="UTF-8") as f:
         return f.read()
-
-
-def get_judge_model():
-    """GigaChat с настройками судьи."""
-    return get_client(temperature=JUDGE_TEMPERATURE)
 
 
 def extract_json(text):
@@ -132,21 +126,11 @@ def extract_json(text):
 
 
 def get_citations(state):
-    """Цитаты из state в виде строк."""
     data = state.get("data")
     if not isinstance(data, list):
         return []
 
-    citations = []
-    for c in data:
-        if isinstance(c, dict):
-            place = ", ".join(str(x) for x in (c.get("source"), c.get("page")) if x)
-            text = c.get("text")
-            if not isinstance(text, str) or not text.strip():
-                continue
-            c = f"{text} ({place})" if place else text
-        if isinstance(c, str) and c.strip():
-            citations.append(c.strip())
+    citations = [c.strip() for c in data if c.strip()]
     return citations
 
 
@@ -1301,7 +1285,7 @@ def reference_answer(task, model):
     if kind == "index_value":
         return {"final": imoex_answer(), "messages": []}
     if kind == "brief":
-        recorder = RecordingModel(model or get_judge_model())
+        recorder = RecordingModel(model or get_client(temperature=JUDGE_TEMPERATURE))
         answer = answer_information(recorder, task, [], brief=True)
         return {"final": answer, "messages": recorder.responses}
     return None
@@ -1333,7 +1317,7 @@ def synthesizer_node(state: State, model=None) -> dict:
             return recover_market_score(ticker)
 
     judge_arguments = []
-    recorder = RecordingModel(model or get_judge_model())
+    recorder = RecordingModel(model or get_client(temperature=JUDGE_TEMPERATURE))
     if state["task_type"] == "information" or (ungrounded_choice and not tickers):
         result = answer_information(recorder, task, citations)
     else:
